@@ -9,6 +9,70 @@
     doc.querySelectorAll("[data-contact]").forEach(function (a) { a.href = cfg.CONTACT_TG; });
   }
 
+  // ---------- Orqa fon: aurora nurlari + zarrachalar ----------
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var fx = doc.createElement("div");
+  fx.className = "bg-fx";
+  fx.setAttribute("aria-hidden", "true");
+  fx.innerHTML = '<span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><canvas></canvas>';
+  body.insertBefore(fx, body.firstChild);
+
+  var cv = fx.querySelector("canvas"), ctx = cv.getContext && cv.getContext("2d");
+  if (ctx && !reduceMotion) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, pts = [], mouse = { x: -9999, y: -9999 };
+    var LINK = 130;
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var n = Math.round(Math.min(90, (W * H) / 16000));
+      pts = [];
+      for (var i = 0; i < n; i++) {
+        pts.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .25, vy: (Math.random() - .5) * .25,
+                   r: Math.random() * 1.4 + .4, tw: Math.random() * Math.PI * 2 });
+      }
+    }
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("mousemove", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+    var running = true;
+    doc.addEventListener("visibilitychange", function () { running = !doc.hidden; if (running) requestAnimationFrame(frame); });
+    function frame() {
+      if (!running) return;
+      ctx.clearRect(0, 0, W, H);
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i];
+        p.x += p.vx; p.y += p.vy; p.tw += .02;
+        if (p.x < -10) p.x = W + 10; else if (p.x > W + 10) p.x = -10;
+        if (p.y < -10) p.y = H + 10; else if (p.y > H + 10) p.y = -10;
+        // sichqoncha yaqinida zarrachalar biroz qochadi
+        var mx = p.x - mouse.x, my = p.y - mouse.y, md = mx * mx + my * my;
+        if (md < 14400) { var f = (1 - md / 14400) * .6; p.x += mx / 60 * f; p.y += my / 60 * f; }
+        for (var j = i + 1; j < pts.length; j++) {
+          var q = pts[j], dx = p.x - q.x, dy = p.y - q.y, d = dx * dx + dy * dy;
+          if (d < LINK * LINK) {
+            ctx.strokeStyle = "rgba(120,160,255," + (0.13 * (1 - Math.sqrt(d) / LINK)) + ")";
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          }
+        }
+        ctx.fillStyle = "rgba(200,220,255," + (0.35 + Math.sin(p.tw) * 0.25) + ")";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Kartochkalar: sichqoncha ortidan yorug'lik
+  doc.addEventListener("pointermove", function (e) {
+    var c = e.target.closest && e.target.closest(".card");
+    if (!c) return;
+    var r = c.getBoundingClientRect();
+    c.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    c.style.setProperty("--my", (e.clientY - r.top) + "px");
+  }, { passive: true });
+
   // Header: pastga tushganda oq fonli bo'ladi
   var header = doc.querySelector(".header");
   function onScroll() {
