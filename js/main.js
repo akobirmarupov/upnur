@@ -1,12 +1,12 @@
-/* Upnur — umumiy skript: menyu, animatsiyalar, raqamlar, faktlar */
+/* UpPro Group — umumiy skript: menyu, animatsiyalar, raqamlar, loyihalar holati */
 (function () {
   "use strict";
   var doc = document, body = doc.body;
 
-  // Ustoz Elite havolalari bitta joydan (config.js)
-  var cfg = window.UPNUR_CONFIG || {};
-  if (cfg.ELITE_BOT) {
-    doc.querySelectorAll("[data-elite]").forEach(function (a) { a.href = cfg.ELITE_BOT; });
+  // Telegram aloqa havolalari bitta joydan (config.js)
+  var cfg = window.UPPRO_CONFIG || {};
+  if (cfg.CONTACT_TG) {
+    doc.querySelectorAll("[data-contact]").forEach(function (a) { a.href = cfg.CONTACT_TG; });
   }
 
   // Header: pastga tushganda oq fonli bo'ladi
@@ -70,37 +70,25 @@
     counters.forEach(function (el) { co.observe(el); });
   }
 
-  // Qiziqarli faktlar: aylantirish va saralash
-  doc.querySelectorAll(".fact").forEach(function (card) {
-    function flip() { card.classList.toggle("is-flipped"); }
-    card.addEventListener("click", flip);
-    card.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
-    });
-  });
-  doc.querySelectorAll(".filter").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var cat = btn.getAttribute("data-filter");
-      doc.querySelectorAll(".filter").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
-      doc.querySelectorAll(".fact").forEach(function (f) {
-        f.classList.toggle("is-hidden", cat !== "all" && f.getAttribute("data-cat") !== cat);
-      });
-    });
-  });
-
   // Yil
   doc.querySelectorAll("[data-year]").forEach(function (el) { el.textContent = new Date().getFullYear(); });
 
-  // Bosh sahifa: haqiqiy yomg'ir videosi — ko'rinmay qolganda to'xtaydi (batareya va CPU tejaladi)
-  var video = doc.querySelector(".hero--rain .rain-video");
-  if (video) {
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { video.removeAttribute("autoplay"); video.pause(); }
-    else if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
-        else video.pause();
-      }).observe(video);
-    }
+  // Loyihalar jonli holati: server.py /api/status (statik hostingda badge yashirin qoladi)
+  var badges = doc.querySelectorAll("[data-status]");
+  if (badges.length && cfg.API_STATUS && window.fetch) {
+    fetch(cfg.API_STATUS, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) {
+        var items = (data && data.items) || {};
+        badges.forEach(function (el) {
+          var it = items[el.getAttribute("data-status")];
+          if (!it) return;
+          el.classList.toggle("is-up", !!it.up);
+          el.classList.toggle("is-down", !it.up);
+          el.querySelector("span").textContent = it.up ? "Ishlayapti" : "Texnik ishlar";
+          el.hidden = false;
+        });
+      })
+      .catch(function () { /* holat olinmadi — badge ko'rsatilmaydi */ });
   }
 })();

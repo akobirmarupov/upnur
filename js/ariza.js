@@ -1,20 +1,23 @@
-/* Ariza formasi: tekshirish, telefon niqobi va Telegram'ga yuborish */
+/* Ariza formasi: tekshirish, telefon niqobi va server.py orqali Telegram'ga yuborish */
 (function () {
   "use strict";
   var form = document.getElementById("ariza-form");
   if (!form) return;
 
-  var cfg = window.UPNUR_CONFIG || {};
-  var COURSES = { python: "🐍 Python", matematika: "📐 Matematika", ingliz: "🇬🇧 Ingliz tili" };
+  var cfg = window.UPPRO_CONFIG || {};
+  var SERVICES = {
+    sayt: "Veb-sayt / internet do‘kon", bot: "Telegram bot", ilova: "Mobil ilova",
+    erp: "ERP / avtomatlashtirish", monitoring: "Raqobatchilar monitoringi", boshqa: "Maslahat / boshqa"
+  };
   var COOLDOWN_MS = 60 * 1000; // bir qurilmadan ketma-ket ariza oralig'i
   var phone = form.querySelector("#phone");
   var alertBox = form.querySelector(".form-alert");
   var submitBtn = form.querySelector("button[type=submit]");
 
-  // ?kurs=python bo'lsa — kurs oldindan tanlanadi
-  var pre = new URLSearchParams(location.search).get("kurs");
-  if (pre && COURSES[pre]) {
-    var r = form.querySelector('input[name=kurs][value="' + pre + '"]');
+  // ?xizmat=bot bo'lsa — xizmat oldindan tanlanadi
+  var pre = new URLSearchParams(location.search).get("xizmat");
+  if (pre && SERVICES[pre]) {
+    var r = form.querySelector('input[name=xizmat][value="' + pre + '"]');
     if (r) r.checked = true;
   }
 
@@ -47,11 +50,9 @@
   function validate() {
     var ok = true;
     var nameRe = /^[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳʻʼ'‘’`\- ]{2,40}$/;
-    var ism = form.ism.value.trim(), fam = form.familiya.value.trim();
-    if (!nameRe.test(ism)) { setError("ism", "Ismingizni to‘g‘ri kiriting"); ok = false; } else setError("ism");
-    if (!nameRe.test(fam)) { setError("familiya", "Familiyangizni to‘g‘ri kiriting"); ok = false; } else setError("familiya");
+    if (!nameRe.test(form.ism.value.trim())) { setError("ism", "Ismingizni to‘g‘ri kiriting"); ok = false; } else setError("ism");
     if (digits(phone.value).length !== 9) { setError("phone", "Telefon raqamini to‘liq kiriting: (90) 123-45-67"); ok = false; } else setError("phone");
-    if (!form.querySelector("input[name=kurs]:checked")) { setError("kurs", "Kursni tanlang"); ok = false; } else setError("kurs");
+    if (!form.querySelector("input[name=xizmat]:checked")) { setError("xizmat", "Xizmatni tanlang"); ok = false; } else setError("xizmat");
     return ok;
   }
   form.addEventListener("input", function (e) {
@@ -59,15 +60,20 @@
     if (f && f.classList.contains("is-error")) validate();
   });
   form.addEventListener("change", function (e) {
-    if (e.target.name === "kurs") setError("kurs");
+    if (e.target.name === "xizmat") setError("xizmat");
   });
 
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function showAlert(msg) { alertBox.textContent = msg; alertBox.classList.add("is-error"); }
   function hideAlert() { alertBox.classList.remove("is-error"); }
 
-  function lastSent() { try { return +localStorage.getItem("upnur_ariza_at") || 0; } catch (e) { return 0; } }
-  function markSent() { try { localStorage.setItem("upnur_ariza_at", String(Date.now())); } catch (e) { /* bo'lmasa ham mayli */ } }
+  function lastSent() { try { return +localStorage.getItem("uppro_ariza_at") || 0; } catch (e) { return 0; } }
+  function markSent() { try { localStorage.setItem("uppro_ariza_at", String(Date.now())); } catch (e) { /* bo'lmasa ham mayli */ } }
+
+  var ERRORS = {
+    invalid: "Ma’lumotlarni tekshirib, qaytadan yuboring.",
+    too_many: "Juda ko‘p ariza yuborildi. 10 daqiqadan so‘ng urinib ko‘ring.",
+    not_configured: "Ariza qabul qilish hali sozlanmagan. Iltimos, Telegram orqali yozing."
+  };
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -78,46 +84,46 @@
       if (first) first.focus();
       return;
     }
-    if (!cfg.BOT_TOKEN || !cfg.CHAT_ID) {
-      showAlert("Ariza qabul qilish hali sozlanmagan. Iltimos, birozdan so‘ng urinib ko‘ring.");
-      return;
-    }
     var wait = COOLDOWN_MS - (Date.now() - lastSent());
     if (wait > 0) {
       showAlert("Arizangiz yuborilgan. Yana yuborish uchun " + Math.ceil(wait / 1000) + " soniya kuting.");
       return;
     }
 
-    var kurs = form.querySelector("input[name=kurs]:checked").value;
-    var tel = "+998 " + phone.value;
-    var now = new Date();
-    var text =
-      "📝 <b>Yangi ariza — Upnur</b>\n\n" +
-      "👤 <b>" + esc(form.ism.value.trim()) + " " + esc(form.familiya.value.trim()) + "</b>\n" +
-      "📞 <a href=\"tel:+998" + digits(phone.value) + "\">" + esc(tel) + "</a>\n" +
-      "📚 Kurs: <b>" + esc(COURSES[kurs]) + "</b>\n" +
-      "🕒 " + now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) + "\n" +
-      "🌐 Sayt orqali";
+    var xizmat = form.querySelector("input[name=xizmat]:checked").value;
+    var payload = {
+      ism: form.ism.value.trim(),
+      kompaniya: form.kompaniya.value.trim(),
+      phone: digits(phone.value),
+      xizmat: xizmat,
+      izoh: form.izoh.value.trim(),
+      website: form.website ? form.website.value : ""
+    };
 
     submitBtn.disabled = true;
     submitBtn.classList.add("is-loading");
 
-    // x-www-form-urlencoded — brauzer qo'shimcha (preflight) so'rov yubormaydi
-    var params = new URLSearchParams({ chat_id: cfg.CHAT_ID, text: text, parse_mode: "HTML", disable_web_page_preview: "true" });
-    fetch("https://api.telegram.org/bot" + cfg.BOT_TOKEN + "/sendMessage", { method: "POST", body: params })
-      .then(function (res) { return res.json().catch(function () { return { ok: res.ok }; }); })
-      .then(function (data) {
-        if (!data || !data.ok) throw new Error((data && data.description) || "send failed");
+    fetch(cfg.API_ARIZA || "/api/ariza", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok || !data.ok) throw new Error((data && data.error) || "send_failed");
+        });
+      })
+      .then(function () {
         markSent();
         form.querySelector(".form-body").hidden = true;
         var s = document.querySelector(".success");
-        s.querySelector("[data-name]").textContent = form.ism.value.trim();
-        s.querySelector("[data-course]").textContent = COURSES[kurs];
+        s.querySelector("[data-name]").textContent = payload.ism;
+        s.querySelector("[data-service]").textContent = SERVICES[xizmat];
         s.classList.add("is-shown");
         s.scrollIntoView({ behavior: "smooth", block: "center" });
       })
-      .catch(function () {
-        showAlert("Ariza yuborilmadi. Internet aloqangizni tekshirib, qaytadan urinib ko‘ring.");
+      .catch(function (err) {
+        showAlert(ERRORS[err && err.message] || "Ariza yuborilmadi. Internetni tekshirib, qaytadan urinib ko‘ring yoki Telegram’da yozing.");
       })
       .finally(function () {
         submitBtn.disabled = false;
